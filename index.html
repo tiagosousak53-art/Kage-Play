@@ -368,6 +368,27 @@ async function showSeries(id){
  }catch{dlg.innerHTML='<p class="empty">Não foi possível carregar os episódios.</p><button class="btn g" data-shut>Fechar</button>'}
 }
 
+/* Tela do filme: capa, descrição, assistir e favoritar */
+async function descricao(i){
+ const x=lists.find(l=>l.id===i.list)?.x;
+ if(x)try{const info=(await api(x,'get_vod_info','&vod_id='+i.xid)).info,t=info?.plot||info?.description;if(t)return t}catch{}
+ if(!tmdbKey)return'';
+ try{const r=await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${encodeURIComponent(tmdbKey)}&language=pt-BR&query=${encodeURIComponent(cleanName(i.n,false))}`);
+  return (await r.json()).results?.find(m=>m.overview)?.overview||''}catch{return''}
+}
+const textoFav=id=>fav.has(id)?'★ Nos favoritos':'☆ Favoritar';
+async function showMovie(id){
+ const i=byId.get(id),h=latestHistory(id),retoma=h&&!h.watched&&h.time>0;
+ dlg.innerHTML=`<div class="sh"><div class="img">${art(i)}</div><h3>${esc(i.n)}</h3><button class="close-series" data-shut>Fechar ✕</button></div>
+ <p class="s">${esc([i.y||'',i.g,h?.seen?'✓ Assistido':''].filter(Boolean).join(' · '))}</p>
+ <div class="acts"><button class="btn" data-play="${esc(id)}">▶ ${retoma?'Continuar de '+clock(h.time):'Assistir'}</button><button class="btn g" data-favm="${esc(id)}">${textoFav(id)}</button></div>
+ <p id="desc" data-de="${esc(id)}" style="margin-top:14px">Carregando descrição...</p>`;
+ if(!dlg.open)dlg.showModal();
+ const box=dlg.querySelector('.img');if(!box.querySelector('img'))useTMDB(box);
+ const t=await descricao(i),el=$('#desc');
+ if(el?.dataset.de===id)el.textContent=t||(tmdbKey?'Sem descrição para este filme.':'Para ver a descrição, coloque sua chave do TMDB em Ajustes.');
+}
+
 /* Player */
 let hls,ts,cur,queue=[],pos=0,timer,lastSave=0,activeHist=null;
 /* só grava depois que o vídeo carregou, para não apagar o ponto salvo */
@@ -433,7 +454,9 @@ document.addEventListener('click',async e=>{
   return;
  }
  if(!b)return;const d=b.dataset;
- if(d.id)byId.get(d.id)?.t==='series'&&!('resume'in d)?showSeries(d.id):open(d.id);
+ if(d.id)byId.get(d.id)?.t==='series'&&!('resume'in d)?showSeries(d.id):byId.get(d.id)?.t==='movie'&&!('resume'in d)?showMovie(d.id):open(d.id);
+ else if(d.play){dlg.close();open(d.play)}
+ else if(d.favm){fav.has(d.favm)?fav.delete(d.favm):fav.add(d.favm);saveKV();b.textContent=textoFav(d.favm);render()}
  else if(d.ep){dlg.close();open(serie.id,+d.ep)}
  else if(d.v==='set')settings();
  else if(d.v){view=d.v;group='';limit=60;$('#q').value='';render();scrollTo(0,0)}
