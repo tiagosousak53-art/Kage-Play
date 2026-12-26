@@ -416,9 +416,12 @@ function play(n){
  const h=cur.t==='live'?null:historyFor(cur.id,m.id),resume=h&&!h.watched?h.time:0;
  activeHist=cur.t==='live'?null:{id:cur.id,ep:m.id,dur:h?.dur||0};
  if(cur.t!=='live'){putHistory(cur.id,m.id,resume,h?.dur||0,false);if(cur.t==='series')Object.assign(historyFor(cur.id,m.id),{s:m.s,e:m.e});saveKV()}
- if(/\.m3u8(\?|$)/i.test(m.url)&&window.Hls?.isSupported()){
-  hls=new Hls();hls.loadSource(m.url);hls.attachMedia(v);
-  hls.on(Hls.Events.ERROR,(_,d)=>{if(d.fatal)fail()});
+ /* no iPhone o player do próprio aparelho toca HLS e não sofre bloqueio de CORS; nos outros, hls.js com o nativo de reserva */
+ const apple=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+ const ehHls=/\.m3u8(\?|$)/i.test(m.url),nativo=ehHls&&apple&&v.canPlayType('application/vnd.apple.mpegurl');
+ if(ehHls&&!nativo&&window.Hls?.isSupported()){
+  const h2=hls=new Hls();h2.loadSource(m.url);h2.attachMedia(v);
+  h2.on(Hls.Events.ERROR,(_,d)=>{if(!d.fatal||hls!==h2)return;h2.destroy();hls=null;$('#msg').textContent='Tentando de outro jeito...';v.src=m.url;v.play().catch(()=>{})});
  }else if(/\.ts(\?|$)/i.test(m.url)&&window.mpegts?.isSupported()){
   ts=mpegts.createPlayer({type:'mpegts',url:m.url,isLive:cur.t==='live'});ts.attachMediaElement(v);ts.load();ts.on(mpegts.Events.ERROR,fail);
  }else v.src=m.url;
